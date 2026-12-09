@@ -7,6 +7,7 @@ comments: true
 draft: false
 ---
 
+
 Over the last few weeks, I've tinkered in the evenings and weekends working on a short-read structural variant caller that turns out to be pretty good.
 I did not write or **read** any of the code. Most of it was written by Gemini 4 Neon. It was done on my existing Gemini and Anthropic <= $20/month plans.
 I set up and had agents set up the evaluation framework.
@@ -14,7 +15,9 @@ This blog post is written by me.
 
 The rust repo is [here](https://github.com/brentp/sv-caller)
 
-I started this as an experiment. A few months ago, Jeremy Fan reached out to me and he iterated on trying to have agents improve Manta. He made some progress, but I think we were a few months early relative to model capability. With Opus 5.5, I thought it might be possible and started from scratch rather than trying to improve Manta. I later switched mostly to Neon. This worked better than I expected. Here, I describe a bit, the performance and the process; I hope that the tool, or my description of it's creation can be helpful. Certainly, it'd be nice to have this higher SV recall with short reads!
+![Precision–Recall Path (Location-Aware)](../../assets/sv-caller/germline_pr_location.png){ width="480" }
+
+I started this as an experiment. Early in 2026, Jeremy Fan reached out to me and he iterated on trying to have agents improve Manta. He made some progress, but I think we were a few months early relative to model capability. With Opus 5.5, I thought it might be possible and started from scratch rather than trying to improve Manta. I later switched mostly to Neon. This worked better than I expected. Here, I describe a bit, the performance and the process; I hope that the tool, or my description of it's creation can be helpful. Certainly, it'd be nice to have this higher SV recall with short reads!
 
 The caller, `svx`, is, as far as I can tell, better than [Manta](https://github.com/Illumina/manta)
 for germline and for somatic variants and much faster (~4.9x)  on GIAB v5.0q stvar in their evaluation regions
