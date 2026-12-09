@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>svx v1–4546b — Somatic Benchmarks</title>
+<style>
+  /* Standalone theme. A host that defines these variables (unlayered) overrides this layer. */
+  @layer fallback {
+    :root {
+      --background: #ffffff; --foreground: #1f2328; --muted: #f3f4f6; --muted-foreground: #5f6670;
+      --card: #ffffff; --popover: #ffffff; --popover-foreground: #1f2328; --secondary: #eef0f3;
+      --border: #d8dce1; --ring: #8c96a3; --success: #1a7f37;
+      --chart-1: #2563eb; --chart-2: #e8590c; --chart-3: #0d9488; --chart-4: #a21caf; --chart-5: #ca8a04;
+      --radius: 8px;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f1115; --foreground: #e6e8eb; --muted: #1b1e24; --muted-foreground: #9aa3ad;
+        --card: #161920; --popover: #161920; --popover-foreground: #e6e8eb; --secondary: #232731;
+        --border: #2c313b; --ring: #5b6470; --success: #3fb950;
+        --chart-1: #5b9cff; --chart-2: #ff8a3d; --chart-3: #2dd4bf; --chart-4: #e879f9; --chart-5: #facc15;
+      }
+    }
+    html { background: var(--background); }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+  .root {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+  .pill {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 9px;
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+  }
+  .pill:hover {
+    color: var(--foreground);
+    border-color: var(--ring);
+  }
+  .pill.active {
+    background: var(--secondary);
+    color: var(--foreground);
+    border-color: var(--ring);
+    font-weight: 600;
+  }
+  .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  .note-inline {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .legend-sym {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    position: relative;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--foreground);
+    letter-spacing: -0.01em;
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .chart-wrap {
+    width: 100%;
+    position: relative;
+  }
+  .chart-wrap svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+  .grid-line {
+    stroke: var(--border);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: 0.7;
+  }
+  .axis-line {
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+  .tick-label {
+    fill: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+  }
+  .axis-title {
+    fill: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+  .manta-line {
+    stroke-width: 1.25;
+    stroke-dasharray: 5 4;
+    opacity: 0.72;
+  }
+  .manta-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 500;
+  }
+  .series-path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .crosshair {
+    stroke: var(--muted-foreground);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pr-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    paint-order: stroke;
+    stroke: var(--card);
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
+  }
+  .tooltip {
+    position: fixed;
+    z-index: 50;
+    pointer-events: none;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    padding: 9px 11px;
+    font-size: 11.5px;
+    min-width: 220px;
+    max-width: 330px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    opacity: 0;
+    transition: opacity 90ms ease;
+  }
+  .tt-ver {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--foreground);
+    margin-bottom: 2px;
+  }
+  .tt-desc {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 7px;
+    line-height: 1.3;
+  }
+  .tt-row {
+    display: grid;
+    grid-template-columns: 10px 1fr auto;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+  }
+  .tt-name { color: var(--muted-foreground); font-family: var(--font-sans); font-size: 11px; }
+  .tt-val { color: var(--foreground); text-align: right; white-space: nowrap; }
+  .pr-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 560px) {
+    .pr-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 560px) {
+    .kpi-row {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 13px;
+  }
+  .kpi-label {
+    font-size: 10.5px;
+    color: var(--muted-foreground);
+    margin-bottom: 3px;
+  }
+  .kpi-val {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--foreground);
+    letter-spacing: -0.02em;
+  }
+  .kpi-delta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted-foreground);
+    margin-top: 2px;
+  }
+  .kpi-delta .pos { color: var(--success); font-weight: 600; }
+  .somatic-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 6px;
+  }
+  .somatic-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .bar-sq {
+    width: 10px;
+    height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+</style>
+</head>
+<body>
+<div class="root">
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-title">Somatic Benchmarks</span>
+      <span class="panel-sub">Bars = Recall % (Strict / Location) · labels show Precision % · 100× rows on chr20:30M–35M vs Manta 1.6.0 · COLO829 T+N panel (≥50 bp, ±500 bp breakends) vs GRIDSS 2.10.2 · COLO829 tumor-only on full chr19+20 vs long-read truth, all SV types · v29–26780d9 report T+100×N and T+30×N 74/90 location-aware with 0 FP, same as v28</span>
+    </div>
+    <div class="somatic-legend">
+      <span><i class="bar-sq" style="background:var(--chart-1)"></i>svx Location</span>
+      <span><i class="bar-sq" style="background:var(--chart-2)"></i>svx Strict</span>
+      <span><i class="bar-sq" style="background:var(--chart-1);opacity:0.4"></i>Earlier svx version</span>
+      <span><i class="bar-sq" style="background:var(--muted-foreground);opacity:0.45"></i>Manta / GRIDSS Location</span>
+      <span><i class="bar-sq" style="background:var(--muted-foreground);opacity:0.8"></i>Manta / GRIDSS Strict</span>
+    </div>
+    <div class="chart-wrap" id="v25Chart"></div>
+  </div>
+</div>
+<div class="tooltip" id="tooltip"></div>
+<script>
+const VERSIONS = [
+  "v1","v2","v3","v4","v5","v6","v7","v8","v9","v10","v11","v12",
+  "v13","v14","v15","v16","v17*","v18","v19","v20","v21","v22","v23*","v24","v25","v26","v27","v28","v29","v30","v31","v32","e266b","53b0e","39899","060dc","7854e","26780","adce9","d0a98","2e77a","7065e","0706c","a19c8","63aaa","4546b"
+];
+
+const REVERTED = new Set(["v17*","v23*"]);
+const LATEST = VERSIONS[VERSIONS.length - 1];
+
+const NOTES = {
+  "v1": "First prototype on chr20:1–5M (bare ref splice, no DUP split)",
+  "v2": "Phased contigs, read-threaded repeat hubs, split-contig DUP",
+  "v3": "Tarjan SCC hubs, SV-reverted h_nosv, opposite-sign cancel",
+  "v4": "Unique-flank TR span invariant; first whole-chr20 run",
+  "v5": "Exact anchor embed, MEI + PE long DEL (dropped k=61)",
+  "v6": "Clean-mapped ref_ovl merge guard, safe bubbles, restored k=61",
+  "v7": "Raw unmerged read verify, clipped merge check, GQ>=18",
+  "v8": "BWA clean-NM >= 2, unlabeled-delta, two-sided TR origin (beats Manta prec)",
+  "v9": "Full-span <20bp bg guard; first held-out chr19 run",
+  "v10": "Opposing-overhang <INS> prototype + same_sign_close 45bp",
+  "v11": "Verified <INS> + MEI dedup fix + junction_cands guards",
+  "v12": "Rolling 2-bit DBG (1.86x faster) + diploid gt_hap",
+  "v13": "Fixed Unbridged bridge>=1 & REFR==0 FlatDepth",
+  "v14": "Flank-preserving truncated overhang <INS> prototype (v14b)",
+  "v15": "Overhang verify + 2x ref-junction avg + left-norm DUP + PE attach",
+  "v16": "Copy-number & zero-clip guards; first blind chr21+22 run",
+  "v17*": "Reverted prototype: unisolated hub overhangs",
+  "v18": "Symmetric ±4bp banded overhang verify + small-indel re-entry guard",
+  "v19": "MEI per-clip reach, family voting, SVA <INS>, wide-TR overhang pairing",
+  "v20": "k=95 extraction + isolated hub overhangs; first blind chr18 run",
+  "v21": "chain_contig large-anchor lookback across dense TR anchor clouds",
+  "v22": "SCC hub-cycle tandem-DUP back-edges + floating-island guard",
+  "v23*": "Reverted prototype: RepeatShift relaxation (v23c)",
+  "v24": "Auto BAM stats, depth-invariant thresholds, simplified LowQual",
+  "v25": "Somatic mode (--somatic, --normal-bam) & 100× depth scaling; 30× germline unchanged vs v24 (see 100× panel below)",
+  "v26": "Discordant-mate <INS> + MEI updates (tightened v26b, scored on all 5 chromosomes)",
+  "v27": "INV, large DUP & interchromosomal BND calling; INV/DUP/BND clustering + Alu-collapse guard. GIAB v5.0q truth is DEL/INS only, so germline INV/DUP add FPs",
+  "v28": "Somatic precision: phased-haplotype matched-normal model, transitive BND shadow filter; PE>=1 on kb-scale rearrangements + DUP depth gate",
+  "v29": "Tumor-only precision: assembled DEL homology-collapse guard, no clip inflation of pair-only INV/DUP, MEI aligned-length guard",
+  "v30": "Insertion precision: PE inward anchors for >=250 bp MEI, sym_PE foreign-island & anchor coherence, collapsed-depth satellite guard",
+  "v31": "Breakend 11-mer paralog homology on pair-only INV/DUP/DEL + somatic copy-number guards",
+  "v32": "Overhang-pair MEI resolution, 1-mismatch overhang stitching, lazy bg_haps",
+  "e266b": "e266bd5: hom/depth LowSupport DEL rescue (#3), MEI poly-A core_end (#4), homopolymer OhPair guard (#5), 2.23x lossless speedup",
+  "53b0e": "53b0e22: CRAM performance, unbiased DEL REFR at all lengths, mean-based PE deletion clustering",
+  "39899": "398996c: collinear internal/3'-truncated MEI overhang pairs, OhPair TSD",
+  "060dc": "060dc71: base-resolution DEL FlatDepth (100-249 bp), germline IMPRECISE DEL MaxDepth, paralogous pair-only DUP guard",
+  "7854e": "7854e0d: consensus BWA small-indel background haplotypes stop TR SV candidates hijacking reads",
+  "26780": "2d3d7ed..26780d9: unified filter stage + DepthNoise refactor, asymmetric one_sided_tr filter removed, header cleanup. Location still scored at the 100 bp window for comparability",
+  "adce9": "adce98a: fill unknown-length insertions from recruited remote mates (deferred, sparse-reference CRAM fetch)",
+  "d0a98": "d0a9889: tumor-only DEL/DUP/INS precision guards (S1+S3+S2) and local-only <INS> resolution (G2, on sv-harness without adce9)",
+  "2e77a": "2e77a88: streaming tiles, parallel MEI/spans, 3-pass batched call_bnd, compile-time 2000x depth cap (byte-identical accuracy; WGS CRAM 1.73 GiB / 55m, BAM 1.57 GiB / 52m, COLO829T 3h21m)",
+  "7065e": "7065eaf: empirical-CDF EoA (InsNoContract), DelPhysLen 4-geometry fix, LowReadQual, PairDelHighMm, DepthNoise somatic DUP guards (COLO829T loc P +3.6% dev / +3.0% blind; HG002 blind -5 FP)",
+  "0706c": "0706ceb: expand INS recall with contig-wide depth-adjusted span confirmation (Dbg+Clip, Dbg+Cycle, wide repeat/11-mer self-homology, Pass-2 DiscMateIns; CRAM loc100 +34/+0 dev, +14/+0 blind; COLO829T INS loc R +4.2% dev, +3.1% blind)",
+  "a19c8": "a19c852: DelPhysLen breakpoint-facing clip + single insert-sigma floor (code-review fixes; calls identical to 0706ceb)",
+  "63aaa": "63aaa32: count repeat-hub bridging reads at their matching offset (count_contains fix)",
+  "4546b": "4546b80: count aligned blocks in full across chunk boundaries (depth bins)"
+};
+
+// Each row: bars in display order. kind "svx" (latest = full color) or "ref" (comparator).
+// COLO829 panel is scored by breakend matching only, so strict = location there.
+const SOMATIC = [
+  { name: "100× Germline (32 SVs)", bars: [
+      { tag: "v25", kind: "svx", stR: 50.00, stP: 100.0, lcR: 78.12, lcP: 100.0 },
+      { tag: "4546b", kind: "svx", latest: true, stR: 50.00, stP: 93.3, lcR: 65.62, lcP: 94.4 },
+      { tag: "Manta", kind: "ref", stR: 40.62, stP: 100.0, lcR: 40.62, lcP: 100.0 } ] },
+  { name: "100× Tumor-Only (122 SVs)", bars: [
+      { tag: "v25", kind: "svx", latest: true, stR: 68.85, stP: 97.6, lcR: 73.77, lcP: 97.8 },
+      { tag: "Manta", kind: "ref", stR: 50.82, stP: 96.9, lcR: 54.92, lcP: 98.5 } ] },
+  { name: "100× T + 30× N (90 somatic)", bars: [
+      { tag: "v25", kind: "svx", stR: 75.56, stP: 98.6, lcR: 77.78, lcP: 98.6 },
+      { tag: "v28", kind: "svx", stR: 78.89, stP: 100.0, lcR: 82.22, lcP: 100.0 },
+      { tag: "4546b", kind: "svx", latest: true, stR: 80.00, stP: 100.0, lcR: 82.22, lcP: 100.0 },
+      { tag: "Manta", kind: "ref", stR: 40.00, stP: 100.0, lcR: 42.22, lcP: 100.0 } ] },
+  { name: "100× T + 100× N (90 somatic)", bars: [
+      { tag: "v25", kind: "svx", stR: 75.56, stP: 98.6, lcR: 77.78, lcP: 98.6 },
+      { tag: "v28", kind: "svx", stR: 78.89, stP: 100.0, lcR: 82.22, lcP: 100.0 },
+      { tag: "4546b", kind: "svx", latest: true, stR: 80.00, stP: 100.0, lcR: 82.22, lcP: 100.0 },
+      { tag: "Manta", kind: "ref", stR: 48.89, stP: 100.0, lcR: 52.22, lcP: 100.0 } ] },
+  { name: "COLO829 T + N panel (62 SVs)", bars: [
+      { tag: "v27", kind: "svx", stR: 96.77, stP: 90.9, lcR: 96.77, lcP: 90.9 },
+      { tag: "v28", kind: "svx", stR: 96.77, stP: 100.0, lcR: 96.77, lcP: 100.0 },
+      { tag: "4546b", kind: "svx", latest: true, stR: 96.77, stP: 100.0, lcR: 96.77, lcP: 100.0 },
+      { tag: "GRIDSS", kind: "ref", stR: 93.55, stP: 100.0, lcR: 93.55, lcP: 100.0 } ] },
+  { name: "COLO829 tumor-only chr19+20", bars: [
+      { tag: "v28", kind: "svx", stR: 45.30, stP: 30.4, lcR: 64.70, lcP: 45.9 },
+      { tag: "v32", kind: "svx", stR: 44.90, stP: 48.5, lcR: 64.20, lcP: 72.0 },
+      { tag: "4546b", kind: "svx", latest: true, stR: 46.20, stP: 54.4, lcR: 66.60, lcP: 81.7 },
+      { tag: "Manta", kind: "ref", stR: 32.1, stP: 48.8, lcR: 37.4, lcP: 57.7 } ] }
+];
+
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent = null) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v !== null && v !== undefined) n.setAttribute(k, String(v));
+  }
+  if (parent) parent.appendChild(n);
+  return n;
+}
+const tt = document.getElementById("tooltip");
+function moveTooltip(ev) {
+  const pad = 12;
+  const w = tt.offsetWidth || 240;
+  const h = tt.offsetHeight || 100;
+  let left = ev.clientX + pad;
+  let top = ev.clientY - h / 2;
+  if (left + w > window.innerWidth - 8) left = ev.clientX - w - pad;
+  if (top < 8) top = 8;
+  if (top + h > window.innerHeight - 8) top = window.innerHeight - h - 8;
+  tt.style.left = `${left}px`;
+  tt.style.top = `${top}px`;
+}
+function hideTooltip() {
+  tt.style.opacity = "0";
+}
+function drawBarPanel(hostId, DATA) {
+  const host = document.getElementById(hostId);
+  host.innerHTML = "";
+  const W = Math.max(host.clientWidth || 680, 320);
+  const narrow = W < 480;
+  const bh = 8, gap = 3, rowPad = 10;
+  const padL = narrow ? 112 : 186;
+  const padR = narrow ? 128 : 170;
+  const padT = 6, padB = 24;
+  const rowHs = DATA.map(r => r.bars.length * (bh + gap) - gap + rowPad * 2);
+  const plotH = rowHs.reduce((a, b) => a + b, 0);
+  const H = plotH + padT + padB;
+  host.style.height = `${H}px`;
+  const plotW = W - padL - padR;
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H }, host);
+  const xFn = v => padL + (v / 100) * plotW;
+
+  [0, 25, 50, 75, 100].forEach(t => {
+    const x = xFn(t);
+    el("line", { x1: x, y1: padT, x2: x, y2: padT + plotH, class: "grid-line" }, svg);
+    const tx = el("text", { x, y: padT + plotH + 14, "text-anchor": "middle", class: "tick-label" }, svg);
+    tx.textContent = `${t}%`;
+  });
+  el("line", { x1: padL, y1: padT, x2: padL, y2: padT + plotH, class: "axis-line" }, svg);
+  el("line", { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, class: "axis-line" }, svg);
+
+  let y0 = padT;
+  DATA.forEach((row, i) => {
+    const rh = rowHs[i];
+    if (i > 0) el("line", { x1: 4, y1: y0, x2: padL + plotW, y2: y0, class: "grid-line", opacity: 0.6 }, svg);
+    const lbl = el("text", {
+      x: padL - 8, y: y0 + rh / 2 + 3.5, "text-anchor": "end",
+      class: "tick-label", fill: "var(--foreground)"
+    }, svg);
+    lbl.textContent = narrow ? row.name.replace(/ \(.*\)$/, "") : row.name;
+
+    row.bars.forEach((b, j) => {
+      const y = y0 + rowPad + j * (bh + gap);
+      const isRef = b.kind === "ref";
+      const op = b.latest ? 1 : 0.4;
+      el("rect", {
+        x: padL, y, width: xFn(b.lcR) - padL, height: bh, rx: 2,
+        fill: isRef ? "var(--muted-foreground)" : "var(--chart-1)", opacity: isRef ? 0.42 : op
+      }, svg);
+      el("rect", {
+        x: padL, y, width: xFn(b.stR) - padL, height: bh, rx: 2,
+        fill: isRef ? "var(--muted-foreground)" : "var(--chart-2)", opacity: isRef ? 0.8 : op
+      }, svg);
+      const same = Math.abs(b.stR - b.lcR) < 0.01;
+      const rTxt = same ? `${b.lcR.toFixed(0)}%` : `${b.stR.toFixed(0)}/${b.lcR.toFixed(0)}%`;
+      const pTxt = Math.abs(b.stP - b.lcP) < 0.01 ? `P ${b.lcP.toFixed(1)}%` : `P ${b.stP.toFixed(1)}/${b.lcP.toFixed(1)}%`;
+      const t = el("text", {
+        x: xFn(b.lcR) + 5, y: y + bh - 0.5, class: "tick-label",
+        fill: isRef || !b.latest ? "var(--muted-foreground)" : "var(--foreground)",
+        "font-weight": b.latest ? 600 : 400
+      }, svg);
+      t.textContent = `${b.tag} ${rTxt} (${pTxt})`;
+
+      const hit = el("rect", {
+        x: padL, y: y - 1, width: Math.max(1, W - padL), height: bh + 2,
+        fill: "transparent", style: "cursor: pointer;"
+      }, svg);
+      hit.addEventListener("mouseenter", ev => {
+        const note = (typeof NOTES !== "undefined" && NOTES[b.tag]) ? NOTES[b.tag] : "";
+        const cLoc = isRef ? "var(--muted-foreground)" : "var(--chart-1)";
+        const cSt = isRef ? "var(--muted-foreground)" : "var(--chart-2)";
+        tt.innerHTML = `
+          <div class="tt-ver">${b.tag} · ${row.name}</div>
+          ${note ? `<div class="tt-desc">${note}</div>` : ""}
+          <div class="tt-row"><span class="swatch" style="background:${cSt}"></span><span class="tt-name">Strict</span><span class="tt-val">R ${b.stR.toFixed(2)}% · P ${b.stP.toFixed(1)}%</span></div>
+          <div class="tt-row"><span class="swatch" style="background:${cLoc}"></span><span class="tt-name">Location-Aware</span><span class="tt-val">R ${b.lcR.toFixed(2)}% · P ${b.lcP.toFixed(1)}%</span></div>
+        `;
+        tt.style.opacity = "1";
+        moveTooltip(ev);
+      });
+      hit.addEventListener("mousemove", ev => moveTooltip(ev));
+      hit.addEventListener("mouseleave", hideTooltip);
+    });
+    y0 += rh;
+  });
+}
+
+
+drawBarPanel("v25Chart", SOMATIC);
+window.addEventListener("resize", () => drawBarPanel("v25Chart", SOMATIC));
+</script>
+</body>
+</html>
