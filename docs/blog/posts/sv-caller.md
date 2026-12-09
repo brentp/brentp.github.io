@@ -14,7 +14,7 @@ This blog post is written by me.
 
 The rust repo is [here](https://github.com/brentp/sv-caller)
 
-I started this as an experiment. A few months ago, Jeremy Fan reached out to me and he iterated on trying to have agents improve Manta. He made some nice progress, but I think we were a few months early relative to model capability. With Opus 5.5, I thought it might be possible and started from scratch rather than trying to improve Manta. I later switched mostly to Neon. This worked better than I expected.
+I started this as an experiment. A few months ago, Jeremy Fan reached out to me and he iterated on trying to have agents improve Manta. He made some progress, but I think we were a few months early relative to model capability. With Opus 5.5, I thought it might be possible and started from scratch rather than trying to improve Manta. I later switched mostly to Neon. This worked better than I expected. Here, I describe a bit, the performance and the process; I hope that the tool, or my description of it's creation can be helpful. Certainly, it'd be nice to have this higher SV recall with short reads!
 
 The caller, `svx`, is, as far as I can tell, better than [Manta](https://github.com/Illumina/manta)
 for germline and for somatic variants and much faster (~4.9x)  on GIAB v5.0q stvar in their evaluation regions
